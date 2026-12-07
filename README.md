@@ -63,11 +63,12 @@ practica-5-3-ia-iot/
 │   ├── seguridad.py            Validación del token con la API existente + límite de peticiones
 │   ├── requirements.txt / requirements-dev.txt
 │   ├── .env.example            Variables SIN valores reales
-│   └── tests/                  pytest (81 pruebas)
+│   └── tests/                  pytest (83 pruebas)
 ├── docs/
-│   ├── despliegue-ec2.md       venv, .env, systemd, Caddy (HTTPS) y CORS
+│   ├── despliegue-ec2.md       EC2 Windows: venv, .env, tarea programada, Caddy (HTTPS) y CORS
 │   ├── integracion-control.md  Guía de integración futura con CONTROL (4.1), visión y sensores
 │   └── pruebas-funcionales.md  Pruebas A–E: esperado vs. observado
+├── deploy/windows/          instalar.ps1, registrar-tarea.ps1, reiniciar.ps1 (EC2 Windows)
 ├── servidor_local.py           Servidor estático en http://localhost:3000 (origen autorizado en CORS)
 └── package.json                Solo scripts (sin dependencias)
 ```

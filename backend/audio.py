@@ -70,12 +70,22 @@ def validar(datos: bytes, content_type: str | None) -> str:
     return mime
 
 
+def _binario(nombre: str) -> str | None:
+    """Ruta del ejecutable: primero FFMPEG_DIR (útil en Windows Server), luego el PATH."""
+    carpeta = os.getenv("FFMPEG_DIR", "").strip()
+    if carpeta:
+        encontrado = shutil.which(nombre, path=carpeta)
+        if encontrado:
+            return encontrado
+    return shutil.which(nombre)
+
+
 def ffprobe_disponible() -> bool:
-    return shutil.which("ffprobe") is not None
+    return _binario("ffprobe") is not None
 
 
 def ffmpeg_disponible() -> bool:
-    return shutil.which("ffmpeg") is not None
+    return _binario("ffmpeg") is not None
 
 
 def _temporal(datos: bytes, ext: str) -> str:
@@ -92,14 +102,14 @@ def duracion_ms(datos: bytes, mime: str) -> int | None:
     ruta = _temporal(datos, EXTENSION.get(mime, "bin"))
     try:
         r = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", ruta],
+            [_binario("ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "json", ruta],
             capture_output=True, timeout=5, check=False,
         )
         valor = json.loads(r.stdout or b"{}").get("format", {}).get("duration")
         if valor in (None, "N/A"):
             # WebM de MediaRecorder no trae duración en la cabecera: se decodifica para medirla.
             r = subprocess.run(
-                ["ffprobe", "-v", "error", "-show_entries", "packet=pts_time", "-select_streams", "a:0",
+                [_binario("ffprobe"), "-v", "error", "-show_entries", "packet=pts_time", "-select_streams", "a:0",
                  "-of", "csv=p=0", ruta], capture_output=True, timeout=5, check=False)
             tiempos = [float(x) for x in r.stdout.decode().split() if x.replace(".", "", 1).isdigit()]
             return int(max(tiempos) * 1000) if tiempos else None
@@ -117,7 +127,7 @@ def a_wav(datos: bytes, mime: str) -> bytes | None:
     entrada = _temporal(datos, EXTENSION.get(mime, "bin"))
     salida = entrada + ".wav"
     try:
-        r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", entrada, "-ac", "1", "-ar", "16000", salida],
+        r = subprocess.run([_binario("ffmpeg"), "-v", "error", "-y", "-i", entrada, "-ac", "1", "-ar", "16000", salida],
                            capture_output=True, timeout=10, check=False)
         if r.returncode != 0:
             return None

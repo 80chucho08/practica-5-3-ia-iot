@@ -22,3 +22,6 @@ node_modules/
 
 # Configuración local del agente/editor
 .claude/
+
+# Registros del servicio en la EC2
+logs/
