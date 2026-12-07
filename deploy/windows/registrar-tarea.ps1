@@ -29,12 +29,16 @@ Get-NetTCPConnection -LocalPort 8001 -State Listen -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName $nombre -Action $accion -Trigger $disparador -Principal $principal -Settings $ajustes `
     -Description "Servicio auxiliar de voz (Practica 5.3) en 127.0.0.1:8001. Independiente de la API." | Out-Null
 Start-ScheduledTask -TaskName $nombre
-Start-Sleep -Seconds 4
+# En la EC2 el arranque puede tardar >4 s: se espera hasta 30 s.
+$salud = $null
+foreach ($i in 1..15) {
+    Start-Sleep -Seconds 2
+    try { $salud = Invoke-RestMethod -Uri "http://127.0.0.1:8001/voice/health" -TimeoutSec 3; break } catch {}
+}
 
-try {
-    $salud = Invoke-RestMethod -Uri "http://127.0.0.1:8001/voice/health" -TimeoutSec 5
+if ($salud) {
     Write-Host "Tarea '$nombre' corriendo. /voice/health:" -ForegroundColor Green
     $salud | ConvertTo-Json -Depth 4
-} catch {
-    Write-Host "La tarea no responde todavia. Revisa $logs\voz.log" -ForegroundColor Yellow
+} else {
+    Write-Host "La tarea no responde tras 30 s. Revisa $logsoz.log" -ForegroundColor Yellow
 }
