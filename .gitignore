@@ -1,0 +1,24 @@
+# Secretos y credenciales: nunca al repositorio
+.env
+.env.*
+!.env.example
+*.local.txt
+*.pem
+*.key
+cuentas*.txt
+
+# Python
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+node_modules/
+
+# Configuración local del agente/editor
+.claude/

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Control por voz en lenguaje natural de la excavadora IoT mediante IA, REST y WebSockets.">
+  <meta name="theme-color" content="#0b0f14">
+  <title>Voz · Vehículo IoT — Práctica 5.3</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="visually-hidden-focusable btn btn-light position-absolute m-2" href="#principal">Saltar al contenido</a>
+
+  <header class="app-header">
+    <div class="container-xl d-flex align-items-center gap-2 py-2">
+      <img src="assets/favicon.svg" alt="" width="32" height="32">
+      <div class="me-auto min-w-0">
+        <h1 class="brand-title mb-0">Voz · Vehículo IoT</h1>
+        <p class="brand-sub mb-0">Instrucciones habladas en español → IA → propuesta → confirmación</p>
+      </div>
+      <div role="status" aria-live="polite" class="text-end">
+        <span class="visually-hidden">Estado del control:</span>
+        <span id="estado-control" class="state-badge" data-state="DESARMADO">DESARMADO</span>
+      </div>
+    </div>
+    <div class="container-xl pb-2">
+      <ul class="indicators" aria-label="Indicadores de servicios">
+        <li><span class="ind" id="ind-ia" data-level="off"><span class="dot" aria-hidden="true"></span>IA: <b>Sin verificar</b></span></li>
+        <li><span class="ind" id="ind-api" data-level="off"><span class="dot" aria-hidden="true"></span>API AWS: <b>Sin verificar</b></span></li>
+        <li><span class="ind" id="ind-wss" data-level="off"><span class="dot" aria-hidden="true"></span>WSS: <b>Sin conectar</b></span></li>
+        <li><span class="ind" id="ind-rds" data-level="off"><span class="dot" aria-hidden="true"></span>RDS: <b>Sin verificar</b></span></li>
+        <li><span class="ind" id="ind-modo" data-level="ok"><span class="dot" aria-hidden="true"></span>Modo: <b>Local (simulado)</b></span></li>
+      </ul>
+    </div>
+  </header>
+
+  <main id="principal" class="container-xl py-3">
+    <div class="row g-3">
+      <!-- ===== Columna izquierda: voz e interpretación ===== -->
+      <div class="col-12 col-lg-7 d-flex flex-column gap-3">
+        <section class="card panel" aria-labelledby="t-voz">
+          <div class="card-body">
+            <h2 id="t-voz" class="panel-title">1 · Voz</h2>
+            <div class="row g-2 align-items-end mb-2">
+              <div class="col-12 col-sm-7">
+                <label for="sel-proveedor" class="form-label small mb-0">Proveedor de IA</label>
+                <select id="sel-proveedor" class="form-select form-select-sm"></select>
+              </div>
+              <div class="col-12 col-sm-5">
+                <label for="sel-fallo" class="form-label small mb-0">Simular fallo (Prueba D)</label>
+                <select id="sel-fallo" class="form-select form-select-sm">
+                  <option value="">Ninguno (IA real)</option>
+                  <option value="cuota">429 · cuota agotada</option>
+                  <option value="timeout">Timeout de IA</option>
+                  <option value="json">JSON inválido</option>
+                </select>
+              </div>
+            </div>
+            <div class="privacy-box">
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="chk-consentimiento">
+                <label class="form-check-label small" for="chk-consentimiento">
+                  Entiendo que <b>mi voz se envía al proveedor externo</b> seleccionado (<span id="txt-destino">Groq</span>) para
+                  transcribirla. No grabaré a terceros. El servicio no guarda el audio.
+                </label>
+              </div>
+            </div>
+
+            <div class="mic-area">
+              <button id="btn-grabar" type="button" class="btn btn-mic" aria-describedby="txt-mic">
+                <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2Z"/></svg>
+                <span id="lbl-grabar">Grabar</span>
+              </button>
+              <div class="flex-grow-1 min-w-0">
+                <canvas id="onda" class="wave" width="600" height="90" role="img" aria-label="Onda de audio en vivo"></canvas>
+                <div class="d-flex align-items-center gap-2 mt-1">
+                  <div class="progress flex-grow-1" role="progressbar" aria-label="Tiempo de grabación (máximo 8 s)" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" id="rec-progress">
+                    <div class="progress-bar bg-danger" style="width:0%"></div>
+                  </div>
+                  <output id="rec-tiempo" class="small font-monospace">0.0 / 8 s</output>
+                </div>
+              </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+              <button id="btn-finalizar" type="button" class="btn btn-sm btn-outline-light" disabled>Finalizar</button>
+              <button id="btn-cancelar" type="button" class="btn btn-sm btn-outline-secondary" disabled>Cancelar</button>
+            </div>
+            <p id="txt-mic" class="small text-body-secondary mt-2 mb-0" aria-live="polite">Habilita el control por voz y pulsa Grabar.</p>
+
+            <details id="panel-texto" class="test-text mt-3">
+              <summary class="small">Entrada de texto de PRUEBA (sin micrófono)</summary>
+              <p class="small text-warning mb-2">Solo para pruebas: el texto escrito NO es voz. Pasa por la misma IA y las mismas validaciones.</p>
+              <form id="form-texto" class="d-flex gap-2">
+                <label for="txt-prueba" class="visually-hidden">Instrucción de prueba</label>
+                <input id="txt-prueba" class="form-control form-control-sm" maxlength="200" placeholder="p. ej. sube la pala" autocomplete="off">
+                <button type="submit" class="btn btn-sm btn-outline-warning text-nowrap">Interpretar texto</button>
+              </form>
+            </details>
+          </div>
+        </section>
+
+        <section class="card panel" aria-labelledby="t-propuesta">
+          <div class="card-body">
+            <h2 id="t-propuesta" class="panel-title">2 · Interpretación y propuesta</h2>
+            <dl class="status-list">
+              <dt>Instrucción reconocida</dt><dd id="v-transcripcion">—</dd>
+              <dt>Propuesta IA</dt><dd id="v-propuesta">—</dd>
+              <dt>Código real</dt><dd id="v-codigo">—</dd>
+              <dt>Latencia IA</dt><dd id="v-lat-ia">—</dd>
+            </dl>
+            <pre id="v-json" class="json-box" aria-label="JSON de la propuesta">{}</pre>
+            <div id="caja-propuesta" class="proposal-box" hidden>
+              <p class="mb-2"><b id="txt-propuesta">—</b> <span class="small text-body-secondary">vigente <output id="txt-vigencia">15</output> s</span></p>
+              <div class="d-flex gap-2">
+                <button id="btn-confirmar" type="button" class="btn btn-success flex-grow-1">Confirmar</button>
+                <button id="btn-descartar" type="button" class="btn btn-outline-secondary">Descartar</button>
+              </div>
+            </div>
+            <p class="small text-body-secondary mt-2 mb-0">La IA solo <b>propone</b>. Nada se envía sin tu confirmación, salvo “alto/detente”, que detiene de inmediato.</p>
+          </div>
+        </section>
+
+        <section class="card panel" aria-labelledby="t-frases">
+          <div class="card-body">
+            <h2 id="t-frases" class="panel-title">Frases y códigos reales</h2>
+            <div class="table-responsive">
+              <table class="table table-sm table-dark align-middle mb-0 phrase-table">
+                <caption class="small">Movimientos: pulso de 500 ms (o 1000 ms si pides “un poco más”) y DETENER automático.</caption>
+                <thead><tr><th scope="col">Comando</th><th scope="col">Código</th><th scope="col">Ejemplos</th></tr></thead>
+                <tbody id="tabla-frases"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ===== Columna derecha: control, sesión y consola ===== -->
+      <div class="col-12 col-lg-5 d-flex flex-column gap-3">
+        <section class="card panel" aria-labelledby="t-control">
+          <div class="card-body">
+            <h2 id="t-control" class="panel-title">3 · Control</h2>
+            <div class="form-check form-switch mb-1">
+              <input class="form-check-input" type="checkbox" role="switch" id="chk-local" checked>
+              <label class="form-check-label" for="chk-local">Modo local (simulado, sin enviar a la API)</label>
+            </div>
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" role="switch" id="chk-habilitar">
+              <label class="form-check-label" for="chk-habilitar"><b>Habilitar control por voz</b></label>
+            </div>
+            <p id="txt-habilitar" class="small text-body-secondary mb-2">Inicia desarmado.</p>
+            <dl class="status-list">
+              <dt>Orden enviada</dt><dd id="v-enviado">—</dd>
+              <dt>Aceptación HTTP</dt><dd id="v-http">—</dd>
+              <dt>Evento WSS</dt><dd id="v-evento">—</dd>
+              <dt>Latencias</dt><dd id="v-latencias">—</dd>
+            </dl>
+            <div id="caja-error" class="error-box" role="alert" hidden>
+              <p class="mb-1"><b>¿Por qué ERROR?</b> <span id="txt-error"></span></p>
+              <p class="mb-0 small" id="txt-error-accion"></p>
+            </div>
+            <button id="btn-rearmar" type="button" class="btn btn-sm btn-outline-warning" disabled>Rearme manual (salir de ERROR)</button>
+          </div>
+        </section>
+
+        <section class="card panel" aria-labelledby="t-sesion">
+          <div class="card-body">
+            <h2 id="t-sesion" class="panel-title">4 · Sesión AWS</h2>
+            <p class="small text-body-secondary">Necesaria para la IA (el servicio valida el mismo token) y para el envío real.</p>
+            <form id="form-login" class="vstack gap-2" autocomplete="on">
+              <div>
+                <label for="login-email" class="form-label small mb-0">Correo</label>
+                <input id="login-email" type="email" class="form-control form-control-sm" autocomplete="username" required>
+              </div>
+              <div>
+                <label for="login-password" class="form-label small mb-0">Contraseña</label>
+                <input id="login-password" type="password" class="form-control form-control-sm" autocomplete="current-password" required>
+              </div>
+              <button id="btn-login" type="submit" class="btn btn-sm btn-outline-primary">Iniciar sesión</button>
+            </form>
+            <div id="sesion-activa" class="vstack gap-2" hidden>
+              <p class="small mb-0">Usuario: <b id="sesion-usuario">—</b></p>
+              <div>
+                <label for="sel-unidad" class="form-label small mb-0">Unidad</label>
+                <select id="sel-unidad" class="form-select form-select-sm"></select>
+              </div>
+              <p class="small mb-0">Catálogo: <b id="sesion-catalogo">—</b></p>
+              <div class="d-flex flex-wrap gap-2">
+                <button id="btn-wss" type="button" class="btn btn-sm btn-outline-info">Reconectar WSS</button>
+                <button id="btn-wss-caida" type="button" class="btn btn-sm btn-outline-warning">Simular caída WSS</button>
+                <button id="btn-logout" type="button" class="btn btn-sm btn-outline-secondary">Cerrar sesión</button>
+              </div>
+            </div>
+            <p class="small text-body-secondary mt-2 mb-0">Token en <code>sessionStorage</code>. El navegador nunca accede a MySQL ni ve claves de IA.</p>
+          </div>
+        </section>
+
+        <section class="card panel" aria-labelledby="t-consola">
+          <div class="card-body">
+            <div class="d-flex align-items-center mb-2">
+              <h2 id="t-consola" class="panel-title mb-0 me-auto">Consola</h2>
+              <button id="btn-limpiar" type="button" class="btn btn-sm btn-outline-secondary">Limpiar</button>
+            </div>
+            <ol id="consola" class="console" aria-live="polite" aria-relevant="additions"></ol>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="credits">
+      <p class="mb-1"><span id="credito-practica"></span> · <span id="credito-autor"></span></p>
+      <p class="mb-0 small text-body-secondary">MediaRecorder / getUserMedia (W3C) · Groq (Whisper) · Google Gemini · Bootstrap 5.3.3 ·
+        API FastAPI en AWS EC2 + RDS MySQL + WSS. Transcripción, propuesta, aceptación HTTP y evento WSS son cosas distintas: ninguna confirma movimiento físico.</p>
+    </footer>
+  </main>
+
+  <!-- Barra fija: Grabar/Finalizar + DETENER (alcanzables con el pulgar) -->
+  <div class="action-bar" role="group" aria-label="Grabación y DETENER">
+    <div class="container-xl d-flex gap-2">
+      <button id="btn-grabar-bar" type="button" class="btn btn-rec flex-grow-1">Grabar</button>
+      <button id="btn-stop" type="button" class="btn btn-danger btn-stop" aria-keyshortcuts="Escape">DETENER</button>
+    </div>
+  </div>
+</body>
+</html>

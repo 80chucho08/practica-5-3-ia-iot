@@ -1,0 +1,12 @@
+{
+  "name": "practica-5-3-ia-iot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Práctica 5.3: control por voz de la excavadora IoT con IA (Groq/Gemini), REST y WSS. Frontend estático sin compilación + servicio auxiliar FastAPI.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"frontend/tests/*.test.js\"",
+    "start": "python servidor_local.py 3000 localhost"
+  },
+  "license": "UNLICENSED"
+}
