@@ -30,7 +30,10 @@ class NoAutorizado(Exception):
 
 
 class ValidadorToken:
-    def __init__(self, api_base: str, cache_s: float = 60, timeout_s: float = 5, transport=None):
+    def __init__(self, api_base: str, cache_s: float | None = None, timeout_s: float | None = None, transport=None):
+        # La API en EC2 puede tardar varios segundos (instancia recién encendida, créditos de CPU): margen amplio.
+        cache_s = float(os.getenv("CACHE_SESION_S", "120")) if cache_s is None else cache_s
+        timeout_s = float(os.getenv("TIMEOUT_SESION_S", "8")) if timeout_s is None else timeout_s
         self.url = f"{api_base.rstrip('/')}/api/auth/yo"
         self.cache_s = cache_s
         self.timeout_s = timeout_s
@@ -48,11 +51,18 @@ class ValidadorToken:
         guardado = self._cache.get(clave)
         if guardado and guardado[0] > ahora:
             return guardado[1]
-        try:
-            with httpx.Client(timeout=self.timeout_s, transport=self.transport) as c:
-                r = c.get(self.url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
-        except httpx.HTTPError as exc:
-            raise NoAutorizado("No se pudo verificar la sesión con la API", 503) from exc
+        r = None
+        for intento in range(2):  # un reintento si la API tarda o la conexión falla
+            try:
+                with httpx.Client(timeout=self.timeout_s, transport=self.transport) as c:
+                    r = c.get(self.url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+                break
+            except httpx.TimeoutException as exc:
+                if intento == 1:
+                    raise NoAutorizado(f"La API tardó más de {self.timeout_s:.0f} s en verificar la sesión", 503) from exc
+            except httpx.HTTPError as exc:
+                if intento == 1:
+                    raise NoAutorizado("No se pudo conectar con la API para verificar la sesión", 503) from exc
         if r.status_code in (401, 403):
             raise NoAutorizado("Sesión inválida o vencida en la API")
         if r.status_code != 200:

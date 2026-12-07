@@ -156,6 +156,7 @@ function explicarError(err, reason = '') {
   if (k === 'json') return { texto: `La IA devolvió una respuesta inválida. ${det}`, accion: 'Se descartó: ninguna orden salió. Rearme manual y repite.' };
   if (k === 'config') return { texto: det, accion: 'Configura la clave en el .env del servidor o cambia de proveedor.' };
   if (k === 'audio') return { texto: `El servidor rechazó el audio: ${det}`, accion: 'Graba de nuevo (máx. 8 s) tras el Rearme manual.' };
+  if (k === 'sesion_api') return { texto: `El servicio de IA no pudo verificar tu sesión con la API de AWS: ${det}`, accion: 'La API está lenta o caída (revisa el indicador API AWS). Espera unos segundos, Rearme manual y repite.' };
   if (k === 'auth') return { texto: 'El servicio de IA no aceptó la sesión.', accion: 'Inicia sesión otra vez y usa Rearme manual.' };
   if (k === 'network' && /IA/.test(reason)) return { texto: 'No hay conexión con el servicio de IA.', accion: 'Revisa la red o el servicio en la EC2; luego Rearme manual.' };
   if (k === 'network' || k === 'timeout' || /pérdida de red|API no disponible/.test(reason)) {
@@ -306,7 +307,7 @@ async function interpretar(entrada) {
     ui.setValue('v-transcripcion', '—');
     ui.setValue('v-propuesta', `ERROR de IA: ${error.message}`);
     ui.setIndicator('ia', error.kind === 'cuota' || error.kind === 'limite' ? 'warn' : 'err',
-      { cuota: 'Cuota agotada', limite: 'Límite', timeout: 'Timeout', network: 'Sin conexión', json: 'JSON inválido', auth: 'Sesión', config: 'Sin configurar' }[error.kind] ?? 'Error');
+      { cuota: 'Cuota agotada', limite: 'Límite', timeout: 'Timeout', sesion_api: 'API lenta', network: 'Sin conexión', json: 'JSON inválido', auth: 'Sesión', config: 'Sin configurar' }[error.kind] ?? 'Error');
     ui.log(`Error de IA (${error.kind}): ${error.message}`, 'err');
     app.lastError = error;
     await controller.aiFailed(turn, `IA: ${error.message}`);

@@ -44,3 +44,24 @@ def test_limitador_minuto_y_global():
     assert lim.registrar(3) is not None             # global agotado
     reloj[0] = 61
     assert lim.registrar(1) is None
+
+
+def test_reintenta_una_vez_si_la_api_tarda():
+    llamadas = []
+
+    def handler(request):
+        llamadas.append(1)
+        if len(llamadas) == 1:
+            raise httpx.ReadTimeout("lenta", request=request)
+        return httpx.Response(200, json={"id_usuario": 4, "nombre": "B", "rol": "admin"})
+    v = ValidadorToken("https://api.example", transport=httpx.MockTransport(handler))
+    assert v.validar("Bearer abcdefghijk").id_usuario == 4 and len(llamadas) == 2
+
+
+def test_api_lenta_dos_veces_da_503_con_mensaje_claro():
+    def handler(request):
+        raise httpx.ReadTimeout("lenta", request=request)
+    v = ValidadorToken("https://api.example", timeout_s=3, transport=httpx.MockTransport(handler))
+    with pytest.raises(NoAutorizado) as e:
+        v.validar("Bearer abcdefghijk")
+    assert e.value.status == 503 and "tardó" in str(e.value)

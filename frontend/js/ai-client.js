@@ -6,7 +6,7 @@
 // Inyección de fallos (Prueba D): fault = 'cuota' | 'timeout' | 'json' simula la respuesta sin gastar cuota.
 
 export class AiError extends Error {
-  /** kind: 'cuota' | 'limite' | 'timeout' | 'network' | 'auth' | 'audio' | 'config' | 'json' | 'http' | 'aborted' */
+  /** kind: 'cuota' | 'limite' | 'timeout' | 'network' | 'auth' | 'sesion_api' | 'audio' | 'config' | 'json' | 'http' | 'aborted' */
   constructor(message, { kind, status = null, retryAfter = null } = {}) {
     super(message); this.name = 'AiError'; this.kind = kind; this.status = status; this.retryAfter = retryAfter;
   }
@@ -24,6 +24,7 @@ export function errorFromResponse(status, data, retryAfterHeader = null) {
   let kind = 'http';
   if (status === 429) kind = tipo === 'limite' ? 'limite' : 'cuota';
   else if (status === 504 || tipo === 'timeout') kind = 'timeout';
+  else if (status === 503 && tipo === 'auth') kind = 'sesion_api';  // el servicio no pudo consultar a la API
   else if (status === 401 || status === 403) kind = 'auth';
   else if (status === 413 || status === 415 || tipo === 'audio') kind = 'audio';
   else if (status === 503 && tipo === 'config') kind = 'config';

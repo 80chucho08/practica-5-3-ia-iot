@@ -36,6 +36,7 @@ test('errores HTTP se clasifican (429 cuota/límite, 504, 502 JSON, 413)', () =>
   assert.equal(errorFromResponse(502, { detail: { tipo: 'json_invalido' } }).kind, 'json');
   assert.equal(errorFromResponse(413, { detail: { tipo: 'audio' } }).kind, 'audio');
   assert.equal(errorFromResponse(401, { detail: { tipo: 'auth' } }).kind, 'auth');
+  assert.equal(errorFromResponse(503, { detail: { tipo: 'auth' } }).kind, 'sesion_api');
 });
 
 test('respuesta no JSON → error json; red caída → network; timeout → timeout', async () => {
