@@ -13,4 +13,4 @@ foreach ($i in 1..15) {
     try { $salud = Invoke-RestMethod -Uri "http://127.0.0.1:8001/voice/health" -TimeoutSec 3; break } catch {}
 }
 if ($salud) { $salud | ConvertTo-Json -Depth 4 }
-else { Write-Host "No responde tras 30 s. Revisa logsoz.log" -ForegroundColor Yellow }
+else { Write-Host "No responde tras 30 s. Revisa logs\voz.log" -ForegroundColor Yellow }

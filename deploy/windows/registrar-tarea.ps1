@@ -40,5 +40,5 @@ if ($salud) {
     Write-Host "Tarea '$nombre' corriendo. /voice/health:" -ForegroundColor Green
     $salud | ConvertTo-Json -Depth 4
 } else {
-    Write-Host "La tarea no responde tras 30 s. Revisa $logsoz.log" -ForegroundColor Yellow
+    Write-Host "La tarea no responde tras 30 s. Revisa $logs\voz.log" -ForegroundColor Yellow
 }
