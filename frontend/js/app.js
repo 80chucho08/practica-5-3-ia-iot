@@ -581,14 +581,20 @@ async function revisarAws() {
   try {
     const r = await api.checkApi();
     app.apiOk = true;
+    revisarAws.fallos = 0;
     ui.setIndicator('api', 'ok', `En línea${r.entorno ? ` (${r.entorno})` : ''}`);
   } catch (error) {
+    // La API en la EC2 a veces tarda varios segundos: un diagnóstico lento aislado no desarma el control.
+    // Solo dos fallos SEGUIDOS (≈30 s sin API) pasan a ERROR. Las órdenes reales siguen fallando por sí mismas.
+    revisarAws.fallos = (revisarAws.fallos ?? 0) + 1;
     if (app.apiOk !== false || !revisarAws.avisado) ui.log(`API AWS no disponible: ${error.message}`, 'err');
     revisarAws.avisado = true;
     app.apiOk = false;
-    ui.setIndicator('api', 'err', 'Sin conexión');
+    ui.setIndicator('api', 'err', revisarAws.fallos >= 2 ? 'Sin conexión' : 'Lenta / reintentando');
     const s = controller.getState().state;
-    if (!app.local && s !== STATES.DESARMADO && s !== STATES.ERROR) controller.fail(`API no disponible: ${error.message}`);
+    if (revisarAws.fallos >= 2 && !app.local && s !== STATES.DESARMADO && s !== STATES.ERROR) {
+      controller.fail(`API no disponible (2 diagnósticos seguidos): ${error.message}`);
+    }
   }
   try {
     await api.checkRds();

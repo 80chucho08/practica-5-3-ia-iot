@@ -58,7 +58,8 @@ export async function request(path, { method = 'GET', body, token, timeoutMs = R
 
 /** Diagnóstico de la API (GET /). */
 export async function checkApi() {
-  const { status, data } = await request(ROUTES.apiHealth, { timeoutMs: 5000 });
+  // 8 s: la API en la EC2 puede tardar 1–5 s en responder (igual margen que el servicio de voz).
+  const { status, data } = await request(ROUTES.apiHealth, { timeoutMs: 8000 });
   if (typeof data?.mensaje !== 'string') throw new ApiError('Respuesta de salud inesperada', { kind: 'json', status });
   return { status, mensaje: data.mensaje, entorno: data.entorno ?? null };
 }
